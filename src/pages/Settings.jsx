@@ -1,13 +1,87 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Typography, IconButton, AppBar, Toolbar, Paper } from '@mui/material';
+import { Box, Typography, IconButton, AppBar, Toolbar, Paper, Checkbox, Switch, FormControlLabel, Alert, Button } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { colors as c } from '../theme';
 import { useFontSize } from '../contexts/FontSizeContext';
+import { fetchMe } from '../api/auth';
+import { updateProfile, sendTestPush } from '../api/pushApi';
+import { isPushSupported, getExistingSubscription, subscribeToPush, unsubscribeFromPush } from '../utils/pushNotifications';
 
 export default function Settings() {
   const navigate = useNavigate();
   const { fontSize, setFontSize, MIN_FONT_SIZE, MAX_FONT_SIZE, fs } = useFontSize();
+
+  // AIW Tasks push notifications (AI_WATCH_DEPLOYMENT_PLAN.md D4, migration
+  // 247). This app has no AuthContext of its own (it borrows AIW's session,
+  // see src/api/auth.js) -- fetchMe() is the source for the current values.
+  const [alertChecked, setAlertChecked] = useState(false);
+  const [dueChecked, setDueChecked] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [testSent, setTestSent] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchMe()
+      .then((me) => {
+        if (cancelled) return;
+        setAlertChecked(!!me.notify_task_alert);
+        setDueChecked(!!me.notify_task_due);
+      })
+      .catch(() => {});
+    if (isPushSupported()) {
+      getExistingSubscription()
+        .then((sub) => { if (!cancelled) setPushEnabled(!!sub); })
+        .catch(() => { if (!cancelled) setPushEnabled(false); });
+    } else {
+      setPushEnabled(false);
+    }
+    return () => { cancelled = true; };
+  }, []);
+
+  const savePreference = async (field, value) => {
+    setError('');
+    setBusy(true);
+    try {
+      await updateProfile({ [field]: value });
+    } catch (e) {
+      setError(e.message);
+      if (field === 'notify_task_alert') setAlertChecked(!value);
+      if (field === 'notify_task_due') setDueChecked(!value);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const togglePush = async (checked) => {
+    setError('');
+    setBusy(true);
+    try {
+      if (checked) await subscribeToPush();
+      else await unsubscribeFromPush();
+      setPushEnabled(checked);
+    } catch (e) {
+      setError(e.message || 'Could not update push notification permission');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendTest = async () => {
+    setError('');
+    setTestSent(false);
+    setBusy(true);
+    try {
+      await sendTestPush();
+      setTestSent(true);
+    } catch (e) {
+      setError(e.message || 'Could not send a test notification');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: c.bg }}>
@@ -53,6 +127,84 @@ export default function Settings() {
               <Typography sx={{ fontSize: 18, fontWeight: 700, color: c.primary }}>A+</Typography>
             </IconButton>
           </Box>
+        </Paper>
+
+        <Paper elevation={0} sx={{ p: 2, mt: 2, bgcolor: c.surface, border: `1px solid ${c.border}` }}>
+          <Typography sx={{ color: c.primary, fontWeight: 600, fontSize: fs(0.9), mb: 0.5 }}>
+            Task Notifications
+          </Typography>
+          <Typography sx={{ color: c.muted, fontSize: fs(0.75), mb: 1.5 }}>
+            Get a push notification on this device for tasks assigned to you. Off by default.
+          </Typography>
+
+          {error && <Alert severity="error" sx={{ mb: 1.5 }}>{error}</Alert>}
+
+          <FormControlLabel
+            sx={{ display: 'block' }}
+            control={
+              <Checkbox
+                size="small"
+                checked={alertChecked}
+                disabled={busy}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setAlertChecked(checked);
+                  savePreference('notify_task_alert', checked);
+                }}
+              />
+            }
+            label={<Typography sx={{ fontSize: fs(0.8) }}>Notify me on alert dates of tasks assigned to me</Typography>}
+          />
+          <FormControlLabel
+            sx={{ display: 'block', mb: 1.5 }}
+            control={
+              <Checkbox
+                size="small"
+                checked={dueChecked}
+                disabled={busy}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setDueChecked(checked);
+                  savePreference('notify_task_due', checked);
+                }}
+              />
+            }
+            label={<Typography sx={{ fontSize: fs(0.8) }}>Notify me on due dates of tasks assigned to me</Typography>}
+          />
+
+          {!isPushSupported() ? (
+            <Alert severity="info">
+              Push notifications aren't supported in this browser. On iOS, add this app to your Home
+              Screen first (Share -&gt; Add to Home Screen), then revisit this setting from there.
+            </Alert>
+          ) : (
+            <>
+              <FormControlLabel
+                sx={{ display: 'block' }}
+                control={
+                  <Switch
+                    size="small"
+                    checked={!!pushEnabled}
+                    disabled={busy || pushEnabled === null}
+                    onChange={(e) => togglePush(e.target.checked)}
+                  />
+                }
+                label={<Typography sx={{ fontSize: fs(0.8) }}>Enable push notifications on this device</Typography>}
+              />
+              {pushEnabled && (
+                <Box sx={{ mt: 1 }}>
+                  <Button variant="outlined" size="small" disabled={busy} onClick={sendTest}>
+                    Send test notification
+                  </Button>
+                  {testSent && (
+                    <Typography sx={{ display: 'block', mt: 0.5, fontSize: fs(0.75), color: 'success.main' }}>
+                      Test notification sent -- check this device.
+                    </Typography>
+                  )}
+                </Box>
+              )}
+            </>
+          )}
         </Paper>
       </Box>
     </Box>
