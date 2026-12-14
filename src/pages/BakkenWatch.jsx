@@ -344,6 +344,24 @@ export default function BakkenWatch() {
                       ⏳ Depends on pending {p.depends_on.map((d) => `#${d.proposal_id} (${d.label})`).join(', ')} -- approve that first
                     </Typography>
                   )}
+                  {/* 2026-12-08: brought up to parity with the desktop
+                      FieldChangesPanel (CrmBakkenWatch.js) -- field_changes
+                      has two shapes. Scalar fields (status/due_date/etc.)
+                      are {field, old, new} and still render as a plain
+                      strikethrough-old/green-new pair below. List-type
+                      structured-notes fields (verified_findings/
+                      next_actions/sources/open_questions) are {field,
+                      count_before, count_after, existing, entries} --
+                      this used to always read fc.old/fc.new, which don't
+                      exist on that shape, so every list-type field showed
+                      "(empty)" -> "(empty)" on mobile regardless of what
+                      actually changed. Now mirrors desktop: an explicit
+                      "N existing -> M after approval" header, the full
+                      text + id of every currently-active row in that
+                      section (so a near-duplicate warning's truncated
+                      snippet can be checked against the real thing without
+                      leaving this screen), then each added/removed/
+                      corrected entry. */}
                   {Array.isArray(p.field_changes) && p.field_changes.length > 0 && (
                     <Box sx={{ mt: 0.75, border: `1px solid ${c.border}`, borderRadius: 1, overflow: 'hidden' }}>
                       {p.field_changes.map((fc, idx) => (
@@ -351,13 +369,63 @@ export default function BakkenWatch() {
                           key={fc.field}
                           sx={{ px: 1, py: 0.5, fontSize: fsPx(11), borderTop: idx === 0 ? 'none' : `1px solid ${c.border}` }}
                         >
-                          <Typography sx={{ fontSize: fsPx(11), fontWeight: 600, color: c.muted }}>{fc.field}</Typography>
-                          <Typography sx={{ fontSize: fsPx(11), color: '#c62828', textDecoration: 'line-through', wordBreak: 'break-word' }}>
-                            {fc.old || '(empty)'}
+                          <Typography sx={{ fontSize: fsPx(11), fontWeight: 600, color: c.muted }}>
+                            {fc.field}
+                            {Array.isArray(fc.entries) && fc.count_before != null
+                              ? ` (${fc.count_before} existing -> ${fc.count_after != null ? fc.count_after : fc.count_before} after approval)`
+                              : ''}
                           </Typography>
-                          <Typography sx={{ fontSize: fsPx(11), color: '#2e7d32', wordBreak: 'break-word' }}>
-                            {fc.new || '(empty)'}
-                          </Typography>
+                          {Array.isArray(fc.entries) ? (
+                            <>
+                              {Array.isArray(fc.existing) && fc.existing.length > 0 && (
+                                <Box sx={{ mb: 0.5 }}>
+                                  <Typography sx={{ fontSize: fsPx(9), fontWeight: 700, color: c.muted, textTransform: 'uppercase', letterSpacing: 0.3 }}>
+                                    Existing active rows
+                                  </Typography>
+                                  {fc.existing.map((row) => (
+                                    <Typography key={row.id ?? row.body} sx={{ fontSize: fsPx(11), color: c.textSecondary, wordBreak: 'break-word', opacity: 0.85 }}>
+                                      <Box component="span" sx={{ fontWeight: 700, opacity: 0.7 }}>#{row.id}</Box> {row.body}
+                                    </Typography>
+                                  ))}
+                                </Box>
+                              )}
+                              {fc.entries.map((entry, eIdx) => (
+                                // eslint-disable-next-line react/no-array-index-key
+                                <Box key={eIdx} sx={{ mb: 0.4 }}>
+                                  {entry.status === 'corrected' ? (
+                                    <>
+                                      <Typography sx={{ fontSize: fsPx(11), color: '#c62828', textDecoration: 'line-through', wordBreak: 'break-word' }}>
+                                        OLD{entry.id != null ? ` #${entry.id}` : ''}: {entry.old || '(empty)'}
+                                      </Typography>
+                                      <Typography sx={{ fontSize: fsPx(11), color: '#2e7d32', wordBreak: 'break-word' }}>
+                                        NEW: {entry.new || '(empty)'}
+                                      </Typography>
+                                    </>
+                                  ) : (
+                                    <Typography
+                                      sx={{
+                                        fontSize: fsPx(11), wordBreak: 'break-word',
+                                        color: entry.status === 'removed' ? '#c62828' : '#2e7d32',
+                                        textDecoration: entry.status === 'removed' ? 'line-through' : 'none',
+                                      }}
+                                    >
+                                      {entry.status === 'removed' ? 'REMOVED' : 'ADDED'}
+                                      {entry.status === 'removed' && entry.id != null ? ` #${entry.id}` : ''}: {entry.body}
+                                    </Typography>
+                                  )}
+                                </Box>
+                              ))}
+                            </>
+                          ) : (
+                            <>
+                              <Typography sx={{ fontSize: fsPx(11), color: '#c62828', textDecoration: 'line-through', wordBreak: 'break-word' }}>
+                                {fc.old || '(empty)'}
+                              </Typography>
+                              <Typography sx={{ fontSize: fsPx(11), color: '#2e7d32', wordBreak: 'break-word' }}>
+                                {fc.new || '(empty)'}
+                              </Typography>
+                            </>
+                          )}
                         </Box>
                       ))}
                     </Box>
