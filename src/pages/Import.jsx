@@ -8,42 +8,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { previewChatGptImport, commitChatGptImport } from '../api/crmApi';
 import { colors as c } from '../theme';
 import { useFontSize } from '../contexts/FontSizeContext';
-
-// Kept in sync by hand with ai_ui_react/src/pages/CrmChatGptImport.js's
-// CHATGPT_IMPORT_FORMAT_INSTRUCTIONS -- same format string, same backend
-// endpoints, so a report pasted here imports identically to desktop. If
-// that constant changes there, copy the change here too.
-const CHATGPT_IMPORT_FORMAT_INSTRUCTIONS = `Please also output today's report as CSV, using exactly this format (one header row, then one row per item):
-
-type,name,role,status,lead_status,linked_to,relationship,confidence,title,phone,email,products,location,primary_link,source_link,source_date,next_action,notes,task_id,owner,due
-
-Column meanings:
-- type: COMPANY, PROJECT, CONTACT, or TASK (required)
-- name: the company/organization name, the project name, the contact's full name, or (for TASK rows) the task's short title (required)
-- role: for COMPANY rows only -- vendor_prospect (default if blank), customer, end_user, other, or event. Leave blank for PROJECT/CONTACT rows.
-- status: PROJECT rows -- the project's current phase: proposed, active, on_hold, or completed. TASK rows -- the task's status: open, on_hold, or closed. Leave blank for COMPANY/CONTACT rows.
-- lead_status: COMPANY rows only -- how far along this prospect is: identified, qualified, or contacted. Leave blank if unknown or not a prospect.
-- linked_to: for COMPANY/PROJECT rows, the name of another company or project row in this same report that this one relates to. For CONTACT rows, the name of the company/org they work at. For TASK rows, required only when creating a brand-new task -- leave blank on an update (via task_id) to keep the task's current party; set it only to deliberately move the task to a different party.
-- relationship: only when linked_to is set on a COMPANY/PROJECT row -- one of: related_to, participates_in, contractor_on, operator_of, supplier_to, customer_to, parent_of, sponsor_of, organizes, developer_of, owner_of, engineer_on, purchasing_for. Leave blank otherwise.
-- confidence: only when linked_to/relationship is set -- confirmed, likely, or unverified. Leave blank if not stated.
-- title: the contact's job title (CONTACT rows only).
-- phone, email: as given in the report.
-- products: for COMPANY rows -- a short list of what they sell/make relevant to us.
-- location: city/state or region, for COMPANY or PROJECT rows.
-- primary_link: the main homepage / vendor-registration / program page link for a COMPANY or PROJECT row.
-- source_link: the citation link for where this information came from.
-- source_date: the date of the underlying source document/article, if different from today.
-- next_action: a specific, concrete follow-up step for us to take. Becomes an open task, separate from the narrative note.
-- notes: the narrative paragraph you'd normally write about this item. For TASK rows, this is the task's detail text.
-- task_id: TASK rows only -- if I shared a "Detailed" export with you earlier, copy that task's "Activity ID" here to UPDATE that exact task instead of creating a duplicate. Leave blank for a brand-new task.
-- owner: TASK rows only -- "chatgpt" or a staff member's name. Leave blank for unassigned.
-- due: TASK rows only -- a due date in YYYY-MM-DD format. Leave blank to leave an existing due date untouched.
-
-TASK rows only use: type, name (title), linked_to (required only when creating a new task), status, owner, task_id, due, notes. Leave all other columns blank on a TASK row.
-
-Important: write out every link as a full literal URL, not just as a citation name.
-
-If an item spans multiple rows, give each its own row and link them via linked_to/relationship.`;
+import { CHATGPT_IMPORT_FORMAT_INSTRUCTIONS } from '../chatgptImportInstructions';
 
 function apiErrorMessage(data) {
   if (!data) return 'Request failed';
@@ -53,7 +18,13 @@ function apiErrorMessage(data) {
 
 const ACTION_COLOR = {
   create: 'success', update: 'info', needs_review: 'warning',
-  create_task: 'success', update_task: 'info',
+  create_task: 'success', update_task: 'info', delete_task: 'error', create_insight: 'success', update_insight: 'info',
+  invalid_party_id: 'error', invalid_contact_id: 'error', affiliation_error: 'error', intel_error: 'error',
+  create_affiliation: 'success', create_former_affiliation: 'success', update_former_affiliation: 'info',
+  update_current_affiliation: 'info', affiliation_unchanged: 'default',
+  create_intel: 'success', update_intel: 'info', supersede_intel: 'info', intel_exists: 'default', intel_unchanged: 'default',
+  create_arrangement: 'success', update_arrangement: 'info', arrangement_unchanged: 'default', end_arrangement: 'warning',
+  supersede_arrangement: 'info', arrangement_error: 'error', skipped: 'default',
 };
 
 export default function Import() {
