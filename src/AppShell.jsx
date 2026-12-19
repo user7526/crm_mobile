@@ -22,6 +22,7 @@ import BakkenWatch from './pages/BakkenWatch';
 import ChatList from './pages/ChatList';
 import ChatThread from './pages/ChatThread';
 import Settings from './pages/Settings';
+import ScanCard from './pages/ScanCard';
 
 const TABS = [
   { path: '/', label: 'Parties', icon: <BusinessIcon /> },
@@ -41,7 +42,8 @@ export default function AppShell() {
 
   // Bottom nav highlights by top-level path; party detail (/parties/:id)
   // still highlights the Parties tab since it's a drill-down from there.
-  const activeTabPath = TABS.find((t) => (t.path === '/' ? location.pathname === '/' || location.pathname.startsWith('/parties') : location.pathname.startsWith(t.path)))?.path;
+  const activeTabPath = TABS.find((t) => (t.path === '/' ? location.pathname === '/' || location.pathname.startsWith('/parties') : location.pathname.startsWith(t.path)))?.path
+    || (location.pathname.startsWith('/scan-card') ? '/contacts' : undefined);
 
   // Two fixed rows instead of one single row (task #442, 2026-11-04):
   // mirrors ai_assistant's mobile nav (frontend/src/mobile/MobileLayout.js)
@@ -81,6 +83,7 @@ export default function AppShell() {
           <Route index element={<Parties />} />
           <Route path="parties/:partyId" element={<PartyDetail />} />
           <Route path="contacts" element={<Contacts />} />
+          <Route path="scan-card" element={<ScanCard />} />
           <Route path="tasks" element={<Tasks />} />
           <Route path="chat" element={<ChatList />} />
           <Route path="chat/:conversationId" element={<ChatThread />} />

@@ -207,6 +207,10 @@ export default function PartyDetail() {
 
         {tab === 1 && (
           <Box>
+            <Button size="small" variant="outlined" fullWidth sx={{ mb: 1 }}
+              onClick={() => navigate(`/scan-card?partyId=${partyId}&partyName=${encodeURIComponent(party.legal_name || '')}`)}>
+              Scan business card
+            </Button>
             <CollapsibleAddSection label="New contact">
               <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
                 <TextField size="small" label="First" value={contactForm.first_name} onChange={(e) => setContactForm((f) => ({ ...f, first_name: e.target.value }))} />

@@ -69,6 +69,24 @@ export async function createContact(partyId, body) {
   return asJson(res);
 }
 
+// Business-card reader (2026-12-18): upload a card photo -> extracted fields + ranked party candidates + possible duplicates.
+export async function extractBusinessCard(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await authFetch(`${API_BASE_URL}/api/crm/business-card/extract`, { method: 'POST', body: fd });
+  return asJson(res);
+}
+
+// Party-less contact (crm_contact.party_id is nullable) -- the "save without a party" fallback in the card popup.
+export async function createStandaloneContact(body) {
+  const res = await authFetch(`${API_BASE_URL}/api/crm/contacts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return asJson(res);
+}
+
 export async function patchActivity(partyId, activityId, body) {
   const res = await authFetch(`${API_BASE_URL}/api/crm/parties/${partyId}/activities/${activityId}`, {
     method: 'PATCH',

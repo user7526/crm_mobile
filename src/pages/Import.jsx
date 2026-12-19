@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Box, Typography, TextField, Paper, Chip, CircularProgress, Button,
   Accordion, AccordionSummary, AccordionDetails, Alert, IconButton, Tooltip,
@@ -59,6 +59,22 @@ const ACTION_COLOR = {
 export default function Import() {
   const { fsPx } = useFontSize();
   const [csvText, setCsvText] = useState('');
+  const [attached, setAttached] = useState(null);
+  const fileInputRef = useRef(null);
+  const onAttachCsv = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      let text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { text = new TextDecoder('windows-1252').decode(buf); }
+      text = text.replace(/^\uFEFF/, '');
+      if (!text.trim()) { setError('That file is empty'); return; }
+      setError(''); setCsvText(text); setPreview(null); setCommitted(null);
+      setAttached({ name: file.name, chars: text.length, lines: text.split(/\r?\n/).filter(Boolean).length });
+    } catch (err) { setError(`Could not read file: ${err.message || err}`); }
+  };
   const [previewing, setPreviewing] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -132,13 +148,25 @@ export default function Import() {
       </Accordion>
 
       <Paper variant="outlined" sx={{ p: 1.25, mb: 1.5 }}>
+        <input ref={fileInputRef} type="file" accept=".csv,text/csv,text/plain,.txt" hidden onChange={onAttachCsv} />
+        <Button size="small" variant="outlined" onClick={() => fileInputRef.current?.click()} fullWidth sx={{ mb: 1 }}>
+          Attach CSV file
+        </Button>
+        {attached && (
+          <Alert severity="info" sx={{ mb: 1 }} onClose={() => { setAttached(null); setCsvText(''); setPreview(null); setCommitted(null); }}>
+            {attached.name} ({attached.lines.toLocaleString()} lines, {Math.round(attached.chars / 1024).toLocaleString()} KB)
+            {csvText.length > 200000 ? ' - too large to display; Preview shows what will happen.' : ''}
+          </Alert>
+        )}
+        {csvText.length <= 200000 && (
         <TextField
           multiline minRows={6} maxRows={14} fullWidth
           placeholder="Paste CSV text here..."
           value={csvText}
-          onChange={(e) => { setCsvText(e.target.value); setPreview(null); setCommitted(null); }}
+          onChange={(e) => { setCsvText(e.target.value); setAttached(null); setPreview(null); setCommitted(null); }}
           sx={{ mb: 1, '& textarea': { fontFamily: 'monospace', fontSize: fsPx(12) } }}
         />
+        )}
         <Button size="small" variant="outlined" onClick={runPreview} disabled={previewing} fullWidth sx={{ mb: 1 }}>
           {previewing ? <CircularProgress size={18} /> : 'Preview'}
         </Button>

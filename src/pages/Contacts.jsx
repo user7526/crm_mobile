@@ -5,6 +5,7 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
+import CameraAltIcon from '@mui/icons-material/CameraAlt';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useNavigate } from 'react-router-dom';
 import { listContacts } from '../api/crmApi';
@@ -60,7 +61,10 @@ export default function Contacts() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-      <Box sx={{ p: 1.5, borderBottom: `1px solid ${c.border}`, flexShrink: 0 }}>
+      <Box sx={{ p: 1.5, borderBottom: `1px solid ${c.border}`, flexShrink: 0, display: 'flex', gap: 1, alignItems: 'center' }}>
+        <IconButton aria-label="Scan business card" onClick={() => navigate('/scan-card')} sx={{ color: c.primary, border: `1px solid ${c.border}` }}>
+          <CameraAltIcon />
+        </IconButton>
         <TextField
           size="small" fullWidth placeholder="Search contacts..."
           value={q} onChange={(e) => setQ(e.target.value)}
