@@ -34,6 +34,7 @@ const ROLE_OPTIONS = [
   { value: 'mill_prospect', label: 'Mill prospect' },
   { value: 'exporter_prospect', label: 'Exporter prospect' },
   { value: 'competitor', label: 'Competitor' },
+  { value: 'distributor', label: 'Distributor' },
   { value: 'other', label: 'Other' },
   // Migration 229 (2026-11-21): a party that provides/holds capital rather
   // than operating/building/supplying. Not a prospect-pipeline stage.

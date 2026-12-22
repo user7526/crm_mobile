@@ -33,6 +33,8 @@ const ROLE_OPTIONS = [
   { value: 'mill_prospect', label: 'Mill prospect' },
   { value: 'exporter_prospect', label: 'Exporter prospect' },
   { value: 'competitor', label: 'Competitor' },
+  // Migration 272 (2026-12-19): business-activity role (stocks/sells other makers' products); implies no TDW purchasing relationship.
+  { value: 'distributor', label: 'Distributor' },
   { value: 'other', label: 'Other' },
   // Migration 229 (2026-11-21): a party that provides/holds capital rather
   // than operating/building/supplying. Not a prospect-pipeline stage.
