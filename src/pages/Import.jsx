@@ -1,14 +1,13 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box, Typography, TextField, Paper, Chip, CircularProgress, Button,
   Accordion, AccordionSummary, AccordionDetails, Alert, IconButton, Tooltip,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import { previewChatGptImport, commitChatGptImport } from '../api/crmApi';
+import { previewChatGptImport, commitChatGptImport, getChatGptImportFormatInstructions } from '../api/crmApi';
 import { colors as c } from '../theme';
 import { useFontSize } from '../contexts/FontSizeContext';
-import { CHATGPT_IMPORT_FORMAT_INSTRUCTIONS } from '../chatgptImportInstructions';
 
 function apiErrorMessage(data) {
   if (!data) return 'Request failed';
@@ -51,6 +50,18 @@ export default function Import() {
   const [preview, setPreview] = useState(null);
   const [committed, setCommitted] = useState(null);
   const [error, setError] = useState('');
+  const [importSpec, setImportSpec] = useState({ body: '', error: '' });
+
+  useEffect(() => {
+    let cancelled = false;
+    getChatGptImportFormatInstructions()
+      .then((data) => {
+        if (!data?.body) throw new Error('Could not load import instructions');
+        if (!cancelled) setImportSpec({ body: data.body, error: '' });
+      })
+      .catch((err) => { if (!cancelled) setImportSpec({ body: '', error: err.message || 'Could not load import instructions' }); });
+    return () => { cancelled = true; };
+  }, []);
 
   const resultRows = preview?.results || [];
   const needsReviewCount = useMemo(() => resultRows.filter((r) => r.needs_review).length, [resultRows]);
@@ -104,17 +115,23 @@ export default function Import() {
         <AccordionDetails>
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
             <Tooltip title="Copy to clipboard">
-              <IconButton size="small" onClick={() => navigator.clipboard.writeText(CHATGPT_IMPORT_FORMAT_INSTRUCTIONS)}>
+              <IconButton size="small" disabled={!importSpec.body} onClick={() => navigator.clipboard.writeText(importSpec.body)}>
                 <ContentCopyIcon fontSize="small" />
               </IconButton>
             </Tooltip>
           </Box>
-          <Box component="pre" sx={{
-            whiteSpace: 'pre-wrap', fontSize: fsPx(11), fontFamily: 'monospace',
-            bgcolor: c.surface, p: 1.25, borderRadius: 1, m: 0,
-          }}>
-            {CHATGPT_IMPORT_FORMAT_INSTRUCTIONS}
-          </Box>
+          {importSpec.error ? (
+            <Alert severity="error">{importSpec.error}</Alert>
+          ) : !importSpec.body ? (
+            <CircularProgress size={20} />
+          ) : (
+            <Box component="pre" sx={{
+              whiteSpace: 'pre-wrap', fontSize: fsPx(11), fontFamily: 'monospace',
+              bgcolor: c.surface, p: 1.25, borderRadius: 1, m: 0,
+            }}>
+              {importSpec.body}
+            </Box>
+          )}
         </AccordionDetails>
       </Accordion>
 

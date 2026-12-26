@@ -96,6 +96,11 @@ export async function patchActivity(partyId, activityId, body) {
   return asJson(res);
 }
 
+export async function getChatGptImportFormatInstructions() {
+  const res = await authFetch(`${API_BASE_URL}/api/crm/import/chatgpt/format-instructions`, NO_STORE);
+  return asJson(res);
+}
+
 export async function previewChatGptImport(csvText) {
   const res = await authFetch(`${API_BASE_URL}/api/crm/import/chatgpt/preview`, {
     method: 'POST',
