@@ -28,13 +28,19 @@ const ROLE_OPTIONS = [
   { value: 'prospect', label: 'Prospect (any)' },
   { value: 'vendor_prospect', label: 'Vendor prospect' },
   { value: 'importer', label: 'Importer' },
-  { value: 'importer_prospect', label: 'Importer prospect' },
+  { value: 'importer_prospect', label: 'Importer prospect (deprecated)' },
   { value: 'mill', label: 'Mill' },
-  { value: 'mill_prospect', label: 'Mill prospect' },
-  { value: 'exporter_prospect', label: 'Exporter prospect' },
+  { value: 'mill_prospect', label: 'Mill prospect (deprecated)' },
+  { value: 'exporter_prospect', label: 'Exporter prospect (deprecated)' },
   { value: 'competitor', label: 'Competitor' },
   // Migration 272 (2026-12-19): business-activity role (stocks/sells other makers' products); implies no TDW purchasing relationship.
   { value: 'distributor', label: 'Distributor' },
+  // 2026-12-28 role taxonomy (migration 312)
+  { value: 'master_distributor', label: 'Master distributor' },
+  { value: 'sales_only_distributor', label: 'Sales-Only Distributor' },
+  { value: 'exporter', label: 'Exporter' },
+  { value: 'supply_shop', label: 'Supply shop' },
+  { value: 'pump_shop', label: 'Pump shop' },
   { value: 'other', label: 'Other' },
   // Migration 229 (2026-11-21): a party that provides/holds capital rather
   // than operating/building/supplying. Not a prospect-pipeline stage.
