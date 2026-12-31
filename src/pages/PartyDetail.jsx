@@ -5,6 +5,7 @@ import {
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import HubIcon from '@mui/icons-material/Hub';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getParty, createActivity, patchActivity, createContact } from '../api/crmApi';
 import { colors as c } from '../theme';
@@ -127,6 +128,9 @@ export default function PartyDetail() {
             </Box>
           )}
         </Box>
+        <IconButton size="small" title="Relationship map (3D)" onClick={() => navigate(`/parties/${party.party_id}/map`)}>
+          <HubIcon fontSize="small" />
+        </IconButton>
         <IconButton
           size="small"
           title="Open in desktop CRM"

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Box, Typography, Paper, Chip, CircularProgress, Button, Select, MenuItem,
-  FormControlLabel, Checkbox,
+  FormControlLabel, Checkbox, ToggleButton, ToggleButtonGroup,
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { listTasks, patchActivity } from '../api/crmApi';
 import { colors as c } from '../theme';
+import { useAuth } from '../App';
 import { useFontSize } from '../contexts/FontSizeContext';
 
 const PAGE_SIZE = 50;
@@ -25,6 +26,9 @@ function isOverdue(t) {
 export default function Tasks() {
   const navigate = useNavigate();
   const { fsPx } = useFontSize();
+  const { user } = useAuth();
+  // User-based (2026-12-30): default to the signed-in user's own tasks; remembered per device.
+  const [scope, setScope] = useState(() => localStorage.getItem('crm_tasks_scope') || 'mine');
   const [loading, setLoading] = useState(true);
   const [tasks, setTasks] = useState([]);
   const tasksRef = useRef([]);
@@ -39,6 +43,7 @@ export default function Tasks() {
       const params = { limit: PAGE_SIZE, offset: append ? tasksRef.current.length : 0, sort_by: 'due_at', sort_dir: 'asc' };
       if (status) params.status = status;
       if (overdueOnly) params.overdue = 'true';
+      if (scope === 'mine' && user?.id) params.assigned_to = `user_${user.id}`;
       const data = await listTasks(params);
       const rows = data.tasks || [];
       setTasks((prev) => (append ? [...prev, ...rows] : rows));
@@ -48,7 +53,7 @@ export default function Tasks() {
     } finally {
       setLoading(false);
     }
-  }, [status, overdueOnly]);
+  }, [status, overdueOnly, scope, user?.id]);
 
   useEffect(() => { tasksRef.current = tasks; }, [tasks]);
   useEffect(() => { fetchList(false); }, [fetchList]);
@@ -67,6 +72,10 @@ export default function Tasks() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
       <Box sx={{ p: 1.5, display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', borderBottom: `1px solid ${c.border}`, flexShrink: 0 }}>
+        <ToggleButtonGroup size="small" exclusive value={scope} onChange={(e, v) => { if (v) { setScope(v); localStorage.setItem('crm_tasks_scope', v); } }}>
+          <ToggleButton value="mine" sx={{ textTransform: 'none', px: 1.25 }}>Mine</ToggleButton>
+          <ToggleButton value="all" sx={{ textTransform: 'none', px: 1.25 }}>Everyone</ToggleButton>
+        </ToggleButtonGroup>
         <Select size="small" value={status} onChange={(e) => setStatus(e.target.value)} sx={{ minWidth: 130 }}>
           {STATUS_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
         </Select>

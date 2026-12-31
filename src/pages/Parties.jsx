@@ -8,6 +8,7 @@ import ClearIcon from '@mui/icons-material/Clear';
 import { useNavigate } from 'react-router-dom';
 import { listParties } from '../api/crmApi';
 import { colors as c } from '../theme';
+import { useAuth } from '../App';
 import PhoneLink from '../components/PhoneLink';
 import { useFontSize } from '../contexts/FontSizeContext';
 
@@ -54,6 +55,9 @@ const PAGE_SIZE = 50;
 export default function Parties() {
   const navigate = useNavigate();
   const { fsPx } = useFontSize();
+  const { user } = useAuth();
+  // "My accounts" (2026-12-30) = parties that have a task assigned to me (backend tasks_filter=assigned_user_<id>).
+  const [mine, setMine] = useState(() => localStorage.getItem('crm_parties_mine') === '1');
   const [q, setQ] = useState('');
   const [qDebounced, setQDebounced] = useState('');
   const debounceRef = useRef(null);
@@ -77,6 +81,7 @@ export default function Parties() {
       const params = { limit: PAGE_SIZE, offset: append ? partiesRef.current.length : 0 };
       if (qDebounced.trim()) params.q = qDebounced.trim();
       if (role) params.role = role;
+      if (mine && user?.id) params.tasks_filter = `assigned_user_${user.id}`;
       const data = await listParties(params);
       const rows = data.parties || data || [];
       setParties((prev) => (append ? [...prev, ...rows] : rows));
@@ -86,7 +91,7 @@ export default function Parties() {
     } finally {
       setLoading(false);
     }
-  }, [qDebounced, role]);
+  }, [qDebounced, role, mine, user?.id]);
 
   useEffect(() => { fetchList(false); }, [fetchList]);
 
@@ -108,6 +113,8 @@ export default function Parties() {
             ) : undefined,
           }}
         />
+        <Chip size="small" label="Mine" clickable onClick={() => setMine((v) => { localStorage.setItem('crm_parties_mine', v ? '0' : '1'); return !v; })}
+          color={mine ? 'primary' : 'default'} variant={mine ? 'filled' : 'outlined'} sx={{ alignSelf: 'center' }} />
         <Select size="small" value={role} onChange={(e) => setRole(e.target.value)} sx={{ minWidth: 110 }}>
           {ROLE_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
         </Select>

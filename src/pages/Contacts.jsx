@@ -6,6 +6,7 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 import CameraAltIcon from '@mui/icons-material/CameraAlt';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useNavigate } from 'react-router-dom';
 import { listContacts } from '../api/crmApi';
@@ -62,6 +63,7 @@ export default function Contacts() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
       <Box sx={{ p: 1.5, borderBottom: `1px solid ${c.border}`, flexShrink: 0, display: 'flex', gap: 1, alignItems: 'center' }}>
+        <IconButton aria-label="Back" size="small" onClick={() => navigate('/more')}><ArrowBackIcon /></IconButton>
         <IconButton aria-label="Scan business card" onClick={() => navigate('/scan-card')} sx={{ color: c.primary, border: `1px solid ${c.border}` }}>
           <CameraAltIcon />
         </IconButton>

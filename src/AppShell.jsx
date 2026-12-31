@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { Box, AppBar, Toolbar, Typography, IconButton, Paper, Badge } from '@mui/material';
+import { Box, AppBar, Toolbar, Typography, IconButton, Paper, Badge, CircularProgress } from '@mui/material';
 import LogoutIcon from '@mui/icons-material/Logout';
 import BusinessIcon from '@mui/icons-material/Business';
 import PeopleAltIcon from '@mui/icons-material/PeopleAlt';
@@ -9,6 +9,8 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import TravelExploreIcon from '@mui/icons-material/TravelExplore';
 import ForumIcon from '@mui/icons-material/Forum';
 import SettingsIcon from '@mui/icons-material/Settings';
+import PublicIcon from '@mui/icons-material/Public';
+import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import { useAuth } from './App';
 import { colors as c } from './theme';
 import { useMessaging } from './contexts/MessagingContext';
@@ -23,15 +25,24 @@ import ChatList from './pages/ChatList';
 import ChatThread from './pages/ChatThread';
 import Settings from './pages/Settings';
 import ScanCard from './pages/ScanCard';
+import More from './pages/More';
+
+// Graphical pages pull in d3-geo / three.js -- lazy-load so the list/detail pages stay light (2026-12-30).
+const PartyMap = lazy(() => import('./pages/PartyMap'));
+const Territories = lazy(() => import('./pages/Territories'));
+const RelationshipMap = lazy(() => import('./pages/RelationshipMap'));
 
 const TABS = [
   { path: '/', label: 'Parties', icon: <BusinessIcon /> },
-  { path: '/contacts', label: 'Contacts', icon: <PeopleAltIcon /> },
+  { path: '/map', label: 'Map', icon: <PublicIcon /> },
   { path: '/tasks', label: 'Tasks', icon: <AssignmentIcon /> },
   { path: '/chat', label: 'Chat', icon: <ForumIcon /> },
-  { path: '/bakken-watch', label: 'Bakken Watch', icon: <TravelExploreIcon /> },
-  { path: '/import', label: 'Import', icon: <UploadFileIcon /> },
+  { path: '/more', label: 'More', icon: <MoreHorizIcon /> },
 ];
+
+function Loading() {
+  return <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}><CircularProgress /></Box>;
+}
 
 export default function AppShell() {
   const { user, logout } = useAuth();
@@ -43,14 +54,15 @@ export default function AppShell() {
   // Bottom nav highlights by top-level path; party detail (/parties/:id)
   // still highlights the Parties tab since it's a drill-down from there.
   const activeTabPath = TABS.find((t) => (t.path === '/' ? location.pathname === '/' || location.pathname.startsWith('/parties') : location.pathname.startsWith(t.path)))?.path
-    || (location.pathname.startsWith('/scan-card') ? '/contacts' : undefined);
+    || (['/contacts', '/scan-card', '/territories', '/bakken-watch', '/import', '/settings'].some((p) => location.pathname.startsWith(p)) ? '/more' : undefined);
 
   // Two fixed rows instead of one single row (task #442, 2026-11-04):
   // mirrors ai_assistant's mobile nav (frontend/src/mobile/MobileLayout.js)
   // -- splits the tab list evenly, row 1 filling left-to-right first then
   // row 2, so reading order still matches TABS' own order.
   const navRowSplit = Math.ceil(TABS.length / 2);
-  const navRows = [TABS.slice(0, navRowSplit), TABS.slice(navRowSplit)];
+  // User-based nav (2026-12-30): five tabs fit one row; research/admin pages (Bakken Watch, Import) live under More, admins only.
+  const navRows = TABS.length <= 5 ? [TABS] : [TABS.slice(0, navRowSplit), TABS.slice(navRowSplit)];
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100dvh', bgcolor: c.bg }}>
@@ -82,6 +94,10 @@ export default function AppShell() {
         <Routes>
           <Route index element={<Parties />} />
           <Route path="parties/:partyId" element={<PartyDetail />} />
+          <Route path="parties/:partyId/map" element={<Suspense fallback={<Loading />}><RelationshipMap /></Suspense>} />
+          <Route path="map" element={<Suspense fallback={<Loading />}><PartyMap /></Suspense>} />
+          <Route path="territories" element={<Suspense fallback={<Loading />}><Territories /></Suspense>} />
+          <Route path="more" element={<More />} />
           <Route path="contacts" element={<Contacts />} />
           <Route path="scan-card" element={<ScanCard />} />
           <Route path="tasks" element={<Tasks />} />

@@ -161,3 +161,21 @@ export async function getBakkenWatchCandidates(runId) {
   const res = await authFetch(`${API_BASE_URL}/api/crm/bakken-watch/candidates/${runId}`, NO_STORE);
   return asJson(res);
 }
+
+// --- Graphical pages (2026-12-30): same read-only endpoints the desktop map pages use. ---
+export async function getPartyMap(includeInactive = false) {
+  const res = await authFetch(`${API_BASE_URL}/api/crm/party-map?include_inactive=${includeInactive}`, NO_STORE);
+  return asJson(res);
+}
+
+export async function getTerritoryMap() {
+  const res = await authFetch(`${API_BASE_URL}/api/crm/territory-map`, NO_STORE);
+  return asJson(res);
+}
+
+export async function getRelationshipMap(partyId, { includeHistorical = false, depth = 2, secondLimit = 6, includeContacts = false } = {}) {
+  const url = `${API_BASE_URL}/api/crm/parties/${partyId}/relationship-map?include_historical=${includeHistorical}&depth=${depth}&second_limit=${secondLimit}&include_contacts=${includeContacts}`;
+  const res = await authFetch(url, NO_STORE);
+  return asJson(res);
+}
+
