@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Typography, IconButton, AppBar, Toolbar, Paper, Checkbox, Switch, FormControlLabel, Alert, Button } from '@mui/material';
+import { Box, Typography, IconButton, AppBar, Toolbar, Paper, Checkbox, Switch, FormControlLabel, Alert, Button, Select, MenuItem, FormControl } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { colors as c } from '../theme';
 import { useFontSize } from '../contexts/FontSizeContext';
-import { fetchMe } from '../api/auth';
+import { fetchMe, getRealRole, getViewAs, setViewAs } from '../api/auth';
 import { updateProfile, sendTestPush } from '../api/pushApi';
 import { isPushSupported, getExistingSubscription, subscribeToPush, unsubscribeFromPush } from '../utils/pushNotifications';
 
@@ -21,6 +21,8 @@ export default function Settings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [testSent, setTestSent] = useState(false);
+  const [viewAs, setViewAsState] = useState(getViewAs() || 'superadmin');
+  const changeViewAs = (role) => { setViewAs(role); setViewAsState(role); navigate('/'); };
 
   useEffect(() => {
     let cancelled = false;
@@ -103,6 +105,26 @@ export default function Settings() {
       </AppBar>
 
       <Box sx={{ flex: 1, overflow: 'auto', touchAction: 'pan-y', p: 2 }}>
+        {getRealRole() === 'superadmin' && (
+          <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: c.surface, border: `1px solid ${c.border}` }} data-testid="view-app-as">
+            <Typography sx={{ color: c.primary, fontWeight: 600, fontSize: fs(0.9), mb: 0.5 }}>View app as</Typography>
+            <Typography sx={{ color: c.muted, fontSize: fs(0.75), mb: 1.5 }}>
+              Temporarily view this app as a lower role -- including the restricted WSI Sales account -- with the real server-side permissions of that role (record visibility overrides, shared
+              content, events, contacts, attachments). Your account stays SuperAdmin, actions are still recorded under your own identity, and reloading the app resets this.
+            </Typography>
+            <FormControl size="small" fullWidth>
+              <Select value={viewAs} onChange={(e) => changeViewAs(e.target.value)}>
+                <MenuItem value="superadmin">SuperAdmin (actual)</MenuItem>
+                <MenuItem value="admin">Admin</MenuItem>
+                <MenuItem value="qa">QA</MenuItem>
+                <MenuItem value="regular">Regular</MenuItem>
+                <MenuItem value="read-only">Read-only</MenuItem>
+                <MenuItem value="wsi_sales">WSI Sales (restricted)</MenuItem>
+              </Select>
+            </FormControl>
+            {viewAs !== 'superadmin' && <Alert severity="warning" sx={{ mt: 1 }}>Viewing as {viewAs}. Switch back to SuperAdmin here when finished.</Alert>}
+          </Paper>
+        )}
         <Paper elevation={0} sx={{ p: 2, bgcolor: c.surface, border: `1px solid ${c.border}` }}>
           <Typography sx={{ color: c.primary, fontWeight: 600, fontSize: fs(0.9), mb: 0.5 }}>
             Font size

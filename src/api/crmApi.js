@@ -1,4 +1,4 @@
-import { authFetch } from './auth';
+import { authFetch, withViewAs } from './auth';
 import { API_BASE_URL } from '../config';
 
 /** CRM GETs must not use cached responses (mirrors ai_ui_react's CRM pages). */
@@ -78,6 +78,21 @@ export async function extractBusinessCard(file) {
 }
 
 // Party-less contact (crm_contact.party_id is nullable) -- the "save without a party" fallback in the card popup.
+export async function getContact(contactId) {
+  const res = await authFetch(`${API_BASE_URL}/api/crm/contacts/${contactId}`, NO_STORE);
+  return asJson(res);
+}
+
+// Party-agnostic partial update (only the fields sent are changed).
+export async function updateContact(contactId, body) {
+  const res = await authFetch(`${API_BASE_URL}/api/crm/contacts/${contactId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return asJson(res);
+}
+
 export async function createStandaloneContact(body) {
   const res = await authFetch(`${API_BASE_URL}/api/crm/contacts`, {
     method: 'POST',
@@ -163,8 +178,8 @@ export async function getBakkenWatchCandidates(runId) {
 }
 
 // --- Graphical pages (2026-12-30): same read-only endpoints the desktop map pages use. ---
-export async function getPartyMap(includeInactive = false) {
-  const res = await authFetch(`${API_BASE_URL}/api/crm/party-map?include_inactive=${includeInactive}`, NO_STORE);
+export async function getPartyMap(includeInactive = false, eventId = null) {
+  const res = await authFetch(`${API_BASE_URL}/api/crm/party-map?include_inactive=${includeInactive}${eventId ? `&event_id=${eventId}` : ''}`, NO_STORE);
   return asJson(res);
 }
 
@@ -179,3 +194,94 @@ export async function getRelationshipMap(partyId, { includeHistorical = false, d
   return asJson(res);
 }
 
+
+// Logos (2026-12-31). The image itself is served at logoUrl() (cookie-authenticated <img> request).
+export function logoUrl(partyId, logoId, size = 'thumb') {
+  return withViewAs(`${API_BASE_URL}/api/crm/parties/${partyId}/logo?size=${size}&v=${logoId || 0}`);
+}
+
+export async function uploadPartyLogo(partyId, blob, { mode = 'keep_existing', sourceKind = 'business_card', contactId, representedBrand = false, notes } = {}) {
+  const fd = new FormData();
+  fd.append('file', blob, 'logo.png');
+  fd.append('mode', mode);
+  fd.append('source_kind', sourceKind);
+  if (contactId) fd.append('contact_id', String(contactId));
+  fd.append('represented_brand', representedBrand ? 'true' : 'false');
+  if (notes) fd.append('notes', notes);
+  const res = await authFetch(`${API_BASE_URL}/api/crm/parties/${partyId}/logos`, { method: 'POST', body: fd });
+  return asJson(res);
+}
+
+// Retained business cards (2026-12-31, migrations 338/339). A card is a historical observation: new cards are ADDED, never replace older ones.
+export async function retainCardImage(front, { back, contactId, partyId, eventName, eventPartyId, metPersonally, linkCompany, linkContact, metOn, observedPrecision, snapshot, corners } = {}) {
+  const fd = new FormData();
+  fd.append('file', front);
+  if (back) fd.append('back', back);
+  if (contactId) fd.append('contact_id', String(contactId));
+  if (partyId) fd.append('party_id', String(partyId));
+  if (eventName) fd.append('event_name', eventName);
+  if (eventPartyId) fd.append('event_party_id', String(eventPartyId));
+  if (metPersonally) fd.append('met_personally', 'true');   // explicit confirmation only; a card never implies a meeting
+  if (linkCompany === false) fd.append('link_company', 'false');
+  if (linkContact === false) fd.append('link_contact', 'false');
+  if (metOn) fd.append('met_on', metOn);
+  if (observedPrecision && !metOn) fd.append('observed_precision', observedPrecision);   // event | unknown: the exact day is not known (never substituted by today)
+  if (corners) fd.append('corners', JSON.stringify(corners));   // server straightens the stored card (original kept)
+  if (snapshot) fd.append('snapshot', JSON.stringify(snapshot));
+  const res = await authFetch(`${API_BASE_URL}/api/crm/business-card/retain`, { method: 'POST', body: fd });
+  return asJson(res);
+}
+
+export async function getContactCards(contactId) {
+  return asJson(await authFetch(`${API_BASE_URL}/api/crm/contacts/${contactId}/business-cards`, NO_STORE));
+}
+
+export async function getPartyCards(partyId) {
+  return asJson(await authFetch(`${API_BASE_URL}/api/crm/parties/${partyId}/business-cards`, NO_STORE));
+}
+
+export async function getCardCounts({ partyIds = [], contactIds = [] } = {}) {
+  const qs = new URLSearchParams();
+  if (partyIds.length) qs.set('party_ids', partyIds.join(','));
+  if (contactIds.length) qs.set('contact_ids', contactIds.join(','));
+  return asJson(await authFetch(`${API_BASE_URL}/api/crm/business-card-counts?${qs}`, NO_STORE));
+}
+
+/** `path` is the server-relative front_url/back_url from the card list; size = preview | full (the original upload). */
+export function cardImageUrl(path, size = 'full') {
+  return withViewAs(`${API_BASE_URL}${path}${size === 'preview' ? '?size=preview' : ''}`);
+}
+
+// Events (2026-12-31, migration 340): Event parties, company/contact participation, navigation both ways.
+export async function listEvents(q = '') { return asJson(await authFetch(`${API_BASE_URL}/api/crm/events?limit=100${q ? `&q=${encodeURIComponent(q)}` : ''}`, NO_STORE)); }
+export async function getEvent(id) { return asJson(await authFetch(`${API_BASE_URL}/api/crm/events/${id}`, NO_STORE)); }
+export async function getPartyEvents(partyId) { return asJson(await authFetch(`${API_BASE_URL}/api/crm/parties/${partyId}/events`, NO_STORE)); }
+export async function getContactEvents(contactId) { return asJson(await authFetch(`${API_BASE_URL}/api/crm/contacts/${contactId}/events`, NO_STORE)); }
+export async function eventSetMet(eventId, contactId, met) {
+  return asJson(await authFetch(`${API_BASE_URL}/api/crm/events/${eventId}/contacts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contact_id: contactId, met_personally: met }) }));
+}
+/** Associate without a card photo: contact (represented company recorded), company (role unknown unless given), both idempotent. met = explicit confirmation only. */
+export async function eventAssociate(eventId, { contactId, partyId, met, linkCompany = true, linkContact = true, title, observedOn, observedPrecision }) {
+  const out = {};
+  const post = async (path, body) => asJson(await authFetch(`${API_BASE_URL}/api/crm/events/${eventId}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+  if (linkCompany && partyId) out.company = await post('participants', { party_id: partyId, roles: ['unknown'], confidence: 'likely', observed_on: observedOn, observed_precision: observedOn ? undefined : observedPrecision, source_kind: 'business_card_scan' });
+  if (linkContact && contactId) out.contact = await post('contacts', { contact_id: contactId, represented_party_id: partyId || null, title_at_event: title || null, kinds: ['card_obtained'], met_personally: met ? true : null, observed_on: observedOn, observed_precision: observedOn ? undefined : observedPrecision, source_kind: 'business_card_scan' });
+  return out;
+}
+
+// ---- 2026-12-31 account-first CRM (migrations 346/347): admin-only management endpoints (app/routes/crm_party_ops.py) ----
+async function postJson(path, body) {
+  const res = await authFetch(`${API_BASE_URL}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data.detail && (data.detail.message || data.detail)) || res.statusText);
+  return data;
+}
+export async function getAccountView(partyId, locationId) {
+  const q = locationId ? `?location_id=${locationId}` : '';
+  const res = await authFetch(`${API_BASE_URL}/api/crm/parties/${partyId}/account-view${q}`, NO_STORE);
+  return asJson(res);
+}
+export const previewLocationLink = (body) => postJson('/api/crm/party-ops/location-preview', body);
+export const commitLocationLink = (body) => postJson('/api/crm/party-ops/location-link', body);
+export const previewScope = (body) => postJson('/api/crm/party-ops/scope-preview', body);
+export const commitScope = (body) => postJson('/api/crm/party-ops/scope-assign', body);

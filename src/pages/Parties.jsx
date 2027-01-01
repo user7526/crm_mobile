@@ -8,6 +8,7 @@ import ClearIcon from '@mui/icons-material/Clear';
 import { useNavigate } from 'react-router-dom';
 import { listParties } from '../api/crmApi';
 import { colors as c } from '../theme';
+import PartyLogo from '../components/PartyLogo';
 import { useAuth } from '../App';
 import PhoneLink from '../components/PhoneLink';
 import { useFontSize } from '../contexts/FontSizeContext';
@@ -133,11 +134,16 @@ export default function Parties() {
                 onClick={() => navigate(`/parties/${p.party_id}`)}
                 sx={{ borderBottom: `1px solid ${c.border}`, alignItems: 'flex-start', py: 1.25 }}
               >
+                <PartyLogo partyId={p.party_id} logoId={p.logo_id} name={p.legal_name} size={40} sx={{ mr: 1.25, mt: 0.25 }} />
                 <ListItemText
                   primary={
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
                       <Typography sx={{ fontWeight: 600 }}>{p.legal_name}</Typography>
                       {p.dba_name && <Typography variant="caption" sx={{ color: c.muted }}>({p.dba_name})</Typography>}
+                      {Number(p.location_count) > 0 && <Chip size="small" variant="outlined" label={`${p.location_count} location${Number(p.location_count) === 1 ? '' : 's'}`} />}
+                      {(p.matched_locations || []).length > 0 && (
+                        <Typography variant="caption" sx={{ color: c.muted, width: '100%' }}>Matches location: {p.matched_locations.map((m) => m.legal_name).join('; ')}</Typography>
+                      )}
                       {Number(p.open_task_count) > 0 && (
                         <Chip size="small" label={`${p.open_task_count} open`} color="warning" variant="outlined" />
                       )}

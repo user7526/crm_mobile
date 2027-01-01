@@ -6,6 +6,7 @@ import MapIcon from '@mui/icons-material/Map';
 import ContactPageIcon from '@mui/icons-material/ContactPage';
 import SettingsIcon from '@mui/icons-material/Settings';
 import TravelExploreIcon from '@mui/icons-material/TravelExplore';
+import EventIcon from '@mui/icons-material/Event';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { useAuth } from '../App';
 import { colors as c } from '../theme';
@@ -21,6 +22,7 @@ export default function More() {
 
   const items = [
     { path: '/contacts', label: 'Contacts', hint: 'People at your parties', icon: <PeopleAltIcon /> },
+    { path: '/events', label: 'Events', hint: 'Trade shows: companies, contacts, cards', icon: <EventIcon /> },
     { path: '/territories', label: 'Territories', hint: 'Who represents which manufacturer where', icon: <MapIcon /> },
     { path: '/scan-card', label: 'Scan business card', hint: 'Photo to contact', icon: <ContactPageIcon /> },
     { path: '/settings', label: 'Settings', hint: 'Font size, notifications', icon: <SettingsIcon /> },

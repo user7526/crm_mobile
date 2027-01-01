@@ -29,9 +29,23 @@ function redirectToLogin() {
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+// SuperAdmin "View app as" (2026-12-31) -- the SAME server mechanism AIW's profile dialog uses (X-Effective-Role, honoured by the backend only for a real superadmin and only
+// downward). Pure in-memory: a reload resets it, nothing is stored. `realRole` is the true role from the first /me (before any override), so the selector stays reachable.
+let viewAsRole = null;
+let realRole = null;
+export const getViewAs = () => viewAsRole;
+export const setViewAs = (role) => { viewAsRole = role && role !== 'superadmin' ? role : null; };
+export const getRealRole = () => realRole;
+// <img> requests cannot send headers; the backend accepts ?view_as=<role> on GET (superadmin only) so images/attachments are authorized under the same effective role.
+export function withViewAs(url) {
+  if (!viewAsRole) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}view_as=${encodeURIComponent(viewAsRole)}`;
+}
+
 async function rawFetch(url, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
   const headers = { ...options.headers };
+  if (viewAsRole) headers['X-Effective-Role'] = viewAsRole;
   if (!(options.body instanceof FormData) && options.body && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
@@ -75,7 +89,9 @@ export async function authFetch(url, options = {}) {
 export async function fetchMe() {
   const res = await authFetch(`${API_BASE_URL}/api/auth/me`);
   if (!res.ok) throw new Error('Failed to fetch user');
-  return res.json();
+  const me = await res.json();
+  if (!viewAsRole && me && me.role) realRole = me.role;
+  return me;
 }
 
 export async function logout() {

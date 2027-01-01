@@ -26,6 +26,8 @@ import ChatThread from './pages/ChatThread';
 import Settings from './pages/Settings';
 import ScanCard from './pages/ScanCard';
 import More from './pages/More';
+import Events from './pages/Events';
+import EventDetail from './pages/EventDetail';
 
 // Graphical pages pull in d3-geo / three.js -- lazy-load so the list/detail pages stay light (2026-12-30).
 const PartyMap = lazy(() => import('./pages/PartyMap'));
@@ -54,7 +56,7 @@ export default function AppShell() {
   // Bottom nav highlights by top-level path; party detail (/parties/:id)
   // still highlights the Parties tab since it's a drill-down from there.
   const activeTabPath = TABS.find((t) => (t.path === '/' ? location.pathname === '/' || location.pathname.startsWith('/parties') : location.pathname.startsWith(t.path)))?.path
-    || (['/contacts', '/scan-card', '/territories', '/bakken-watch', '/import', '/settings'].some((p) => location.pathname.startsWith(p)) ? '/more' : undefined);
+    || (['/contacts', '/events', '/scan-card', '/territories', '/bakken-watch', '/import', '/settings'].some((p) => location.pathname.startsWith(p)) ? '/more' : undefined);
 
   // Two fixed rows instead of one single row (task #442, 2026-11-04):
   // mirrors ai_assistant's mobile nav (frontend/src/mobile/MobileLayout.js)
@@ -100,6 +102,8 @@ export default function AppShell() {
           <Route path="more" element={<More />} />
           <Route path="contacts" element={<Contacts />} />
           <Route path="scan-card" element={<ScanCard />} />
+          <Route path="events" element={<Events />} />
+          <Route path="events/:eventId" element={<EventDetail />} />
           <Route path="tasks" element={<Tasks />} />
           <Route path="chat" element={<ChatList />} />
           <Route path="chat/:conversationId" element={<ChatThread />} />

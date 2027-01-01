@@ -1,19 +1,23 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Box, Typography, IconButton, CircularProgress, Chip, Paper, Divider, TextField,
-  Select, MenuItem, Button, Tabs, Tab,
+  Select, MenuItem, Button, Tabs, Tab, Menu,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import HubIcon from '@mui/icons-material/Hub';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getParty, createActivity, patchActivity, createContact } from '../api/crmApi';
+import { getParty, createActivity, patchActivity, createContact, getCardCounts, getPartyEvents, getContactEvents } from '../api/crmApi';
+import BusinessCardsDialog from '../components/BusinessCardsDialog';
 import { colors as c } from '../theme';
 import { getAiwDesktopOrigin } from '../config';
+import PartyLogo from '../components/PartyLogo';
 import PhoneLink from '../components/PhoneLink';
 import EmailLink from '../components/EmailLink';
 import CollapsibleAddSection from '../components/CollapsibleAddSection';
 import { useFontSize } from '../contexts/FontSizeContext';
+import PartyLocationsPanel from '../components/PartyLocationsPanel';
+import { getRealRole } from '../api/auth';
 
 const ACTIVITY_TYPES = ['task', 'call', 'email', 'meeting', 'note'];
 
@@ -88,6 +92,26 @@ export default function PartyDetail() {
     }
   };
 
+  // Retained business cards (2026-12-31): counts drive the "View business card" actions; the dialog shows every historical card.
+  const [cardCounts, setCardCounts] = useState({ parties: {}, contacts: {} });
+  const [cardsFor, setCardsFor] = useState(null);   // { contactId?, partyId?, title }
+  // Events (2026-12-31): events this party took part in; per-contact events open from a small menu.
+  const [partyEvents, setPartyEvents] = useState([]);
+  const [evMenu, setEvMenu] = useState(null);          // { anchor, events }
+  useEffect(() => {
+    if (!party?.party_id) return;
+    getPartyEvents(party.party_id).then((d) => setPartyEvents(d.events || [])).catch(() => setPartyEvents([]));
+  }, [party?.party_id]);
+  const openEvents = (anchor, events) => setEvMenu({ anchor, events });
+  const openContactEvents = async (anchor, contactId) => {
+    try { const d = await getContactEvents(contactId); openEvents(anchor, d.events || []); } catch { openEvents(anchor, []); }
+  };
+  useEffect(() => {
+    if (!party?.party_id) return;
+    getCardCounts({ partyIds: [party.party_id], contactIds: (party.contacts || []).map((x) => x.contact_id) })
+      .then(setCardCounts).catch(() => setCardCounts({ parties: {}, contacts: {} }));
+  }, [party]);
+
   const toggleTaskStatus = async (act) => {
     const next = act.task_status === 'closed' ? 'open' : 'closed';
     try {
@@ -111,6 +135,7 @@ export default function PartyDetail() {
           wraps, with the back button pinned to the top. */}
       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, p: 1.25, borderBottom: `1px solid ${c.border}`, flexShrink: 0 }}>
         <IconButton size="small" onClick={() => navigate(-1)} sx={{ mt: -0.5 }}><ArrowBackIcon /></IconButton>
+        <PartyLogo partyId={party.party_id} logoId={party.logo_id} name={party.legal_name} size={44} full />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontWeight: 700, wordBreak: 'break-word' }}>
             {party.legal_name}
@@ -145,14 +170,26 @@ export default function PartyDetail() {
           <Chip key={r} size="small" label={r.replace(/_/g, ' ')} variant="outlined" />
         ))}
         {party.phone_main && <PhoneLink value={party.phone_main} />}
+        {(party.roles || []).includes('event') && (
+          <Chip size="small" color="secondary" label="Event overview" onClick={() => navigate(`/events/${party.party_id}`)} />
+        )}
+        {partyEvents.length > 0 && (
+          <Chip size="small" color="primary" variant="outlined" label={`Events (${partyEvents.length})`} onClick={(e) => openEvents(e.currentTarget, partyEvents)} />
+        )}
+        {Number(cardCounts.parties?.[party.party_id]) > 0 && (
+          <Chip size="small" color="primary" variant="outlined" label={`Business cards (${cardCounts.parties[party.party_id]})`}
+            onClick={() => setCardsFor({ partyId: party.party_id, title: `Business cards - ${party.legal_name}` })} />
+        )}
       </Box>
 
       <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ borderBottom: `1px solid ${c.border}`, minHeight: 40, flexShrink: 0 }}>
         <Tab label="Timeline" sx={{ minHeight: 40 }} />
         <Tab label={`Contacts (${(party.contacts || []).length})`} sx={{ minHeight: 40 }} />
+        {['admin', 'superadmin'].includes(getRealRole()) && <Tab label="Locations" sx={{ minHeight: 40 }} />}
       </Tabs>
 
       <Box sx={{ flex: 1, overflow: 'auto', p: 1.5 }}>
+        {tab === 2 && <PartyLocationsPanel partyId={party.party_id} onChanged={load} />}
         {tab === 0 && (
           <>
             <CollapsibleAddSection label="Log activity">
@@ -243,6 +280,13 @@ export default function PartyDetail() {
                     {ct.phone_office && <PhoneLink value={ct.phone_office} />}
                     {ct.email && <EmailLink value={ct.email} partyId={party.party_id} contactId={ct.contact_id} />}
                   </Box>
+                  <Button size="small" sx={{ mt: 0.5, mr: 1, textTransform: 'none', p: 0 }} onClick={(e) => openContactEvents(e.currentTarget, ct.contact_id)}>Events</Button>
+                  {Number(cardCounts.contacts?.[ct.contact_id]) > 0 && (
+                    <Button size="small" sx={{ mt: 0.5, textTransform: 'none', p: 0 }}
+                      onClick={() => setCardsFor({ contactId: ct.contact_id, title: `Business cards - ${[ct.first_name, ct.last_name].filter(Boolean).join(' ')}` })}>
+                      View business card{cardCounts.contacts[ct.contact_id] > 1 ? `s (${cardCounts.contacts[ct.contact_id]})` : ''}
+                    </Button>
+                  )}
                 </Box>
               </React.Fragment>
             ))}
@@ -252,6 +296,15 @@ export default function PartyDetail() {
           </Box>
         )}
       </Box>
+      <Menu anchorEl={evMenu?.anchor} open={!!evMenu} onClose={() => setEvMenu(null)}>
+        {(evMenu?.events || []).map((e) => (
+          <MenuItem key={e.event_party_id || e.party_id} onClick={() => { const id = e.event_party_id || e.party_id; setEvMenu(null); navigate(`/events/${id}`); }}>
+            {e.event_name || e.legal_name}{e.start_date ? ` (${String(e.start_date).slice(0, 4)})` : ''}
+          </MenuItem>
+        ))}
+        {evMenu && evMenu.events.length === 0 && <MenuItem disabled>No events recorded</MenuItem>}
+      </Menu>
+      <BusinessCardsDialog open={!!cardsFor} onClose={() => setCardsFor(null)} contactId={cardsFor?.contactId} partyId={cardsFor?.partyId} title={cardsFor?.title} />
     </Box>
   );
 }

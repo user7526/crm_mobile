@@ -4,6 +4,8 @@ export const TYPE_INFO = {
   parent_of: ['Parent of', 'Child of', 'corporate'],
   brand_of: ['Brand of', 'Has brand', 'corporate'],
   division_of: ['Division of', 'Has division', 'corporate'],
+  // 2026-12-31 (migration 347): HISTORICAL acquisition, from = acquired company, to = acquirer. Not current ownership/status/brand/legal identity/hierarchy/location membership.
+  acquired_by: ['Acquired by', 'Acquired', 'corporate'],
   distributor_of: ['Distributor of', 'Distributed by', 'channel'],
   representative_of: ['Representative of', 'Represented by', 'channel'],
   supplier_to: ['Supplier to', 'Supplied by', 'supply'],

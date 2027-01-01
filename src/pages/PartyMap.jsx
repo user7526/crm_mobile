@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Box, Chip, CircularProgress, IconButton, InputAdornment, TextField, Typography } from '@mui/material';
+import { Alert, Box, Chip, CircularProgress, IconButton, InputAdornment, MenuItem, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
@@ -10,7 +10,8 @@ import { geoMercator, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 import countries110 from 'world-atlas/countries-110m.json';
 import usStates from 'us-atlas/states-10m.json';
-import { getPartyMap } from '../api/crmApi';
+import { getPartyMap, logoUrl, listEvents } from '../api/crmApi';
+import PartyLogo from '../components/PartyLogo';
 import { NEON } from '../components/graphics/neonTheme';
 import useMapGestures from '../hooks/useMapGestures';
 
@@ -45,15 +46,18 @@ export default function PartyMap() {
   const [q, setQ] = useState('');
   const [groups, setGroups] = useState(() => new Set());     // empty = every group
   const [picked, setPicked] = useState(null);
+  const [eventId, setEventId] = useState('');                 // '' = every party; else only parties tied to that event
+  const [eventOptions, setEventOptions] = useState([]);
+  useEffect(() => { listEvents().then((d) => setEventOptions(d.events || [])).catch(() => {}); }, []);
   const [size, setSize] = useState({ w: 360, h: 480 });
   const boxRef = useRef(null);
   const { view, setView, zoomAt, reset, wasDrag, handlers } = useMapGestures({ minK: 1, maxK: 60 });
 
   useEffect(() => {
     let alive = true;
-    getPartyMap(false).then((b) => { if (alive) setData(b); }).catch((e) => { if (alive) setError(e.message || 'Could not load the party map'); });
+    getPartyMap(false, eventId || null).then((b) => { if (alive) setData(b); }).catch((e) => { if (alive) setError(e.message || 'Could not load the party map'); });
     return () => { alive = false; };
-  }, []);
+  }, [eventId]);
 
   useEffect(() => {
     const el = boxRef.current; if (!el) return undefined;
@@ -125,6 +129,12 @@ export default function PartyMap() {
       <Box sx={{ p: 1, bgcolor: NEON.panelBg, borderBottom: `1px solid ${NEON.panelBorder}`, flexShrink: 0 }}>
         <TextField size="small" fullWidth placeholder={`Search name or place (${partyCount} of ${data.party_count} parties shown)`} value={q} onChange={(e) => setQ(e.target.value)}
           InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" sx={{ color: NEON.cyan }} /></InputAdornment>, sx: { color: NEON.label } }} />
+        {eventOptions.length > 0 && (
+          <TextField select size="small" fullWidth value={eventId} onChange={(e) => setEventId(e.target.value)} sx={{ mt: 0.75 }} SelectProps={{ displayEmpty: true }} InputProps={{ sx: { color: NEON.label } }}>
+            <MenuItem value="">All events</MenuItem>
+            {eventOptions.map((e) => <MenuItem key={e.party_id} value={e.party_id}>{e.legal_name}</MenuItem>)}
+          </TextField>
+        )}
         <Box sx={{ display: 'flex', gap: 0.5, mt: 0.75, overflowX: 'auto' }}>
           {GROUPS.map((g) => (
             <Chip key={g.key} size="small" label={g.label} onClick={() => toggleGroup(g.key)} variant={groups.has(g.key) ? 'filled' : 'outlined'}
@@ -157,6 +167,11 @@ export default function PartyMap() {
                     <circle r={r} fill="rgba(3,20,36,0.88)" stroke={NEON.core} strokeWidth={2} strokeDasharray={approxOnly ? '3 2' : undefined} filter="url(#pmGlow)" />
                     <text textAnchor="middle" dy="0.35em" fontSize={12} fontWeight={700} fill="#fff" style={{ pointerEvents: 'none' }}>{b.parties}</text>
                   </>
+                ) : b.items[0].p.logo_id && !approxOnly ? (
+                  <>
+                    <circle r={13} fill="#fff" stroke={col} strokeWidth={2} filter="url(#pmGlow)" />
+                    <image href={logoUrl(b.items[0].p.party_id, b.items[0].p.logo_id, 'thumb')} x={-10} y={-10} width={20} height={20} preserveAspectRatio="xMidYMid meet" style={{ pointerEvents: 'none' }} />
+                  </>
                 ) : (
                   <circle r={r} fill={approxOnly ? 'rgba(3,20,36,0.6)' : col} stroke={approxOnly ? col : '#ffffff'} strokeWidth={approxOnly ? 2 : 1.5}
                     strokeDasharray={approxOnly ? '2 2' : undefined} fillOpacity={0.92} filter="url(#pmGlow)" />
@@ -185,7 +200,10 @@ export default function PartyMap() {
           </Box>
           {picked.slice(0, 100).map((p, i) => (
             <Box key={`${p.party_id}-${i}`} onClick={() => navigate(`/parties/${p.party_id}`)} sx={{ mt: 1, pb: 0.75, borderBottom: `1px solid ${NEON.panelBorder}` }}>
-              <Typography sx={{ fontWeight: 600, color: NEON.cyan }}>{p.name}</Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <PartyLogo partyId={p.party_id} logoId={p.logo_id} name={p.name} size={28} />
+                <Typography sx={{ fontWeight: 600, color: NEON.cyan }}>{p.name}</Typography>
+              </Box>
               <Typography variant="body2" sx={{ opacity: 0.85 }}>{p.place} &bull; {p.precision === 'city' ? 'city' : `${p.precision}-level estimate`}</Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.4 }}>
                 {(p.roles || []).map((r) => <Chip key={r} size="small" variant="outlined" label={humanize(r)} sx={{ color: NEON.label, borderColor: NEON.panelBorder }} />)}
